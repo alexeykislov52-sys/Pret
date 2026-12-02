@@ -18,7 +18,7 @@
   "devDependencies": {
     "@electron/rebuild": "^3.7.1",
     "electron": "^33.2.1",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^26.0.11"
   },
   "build": {
     "appId": "ru.unifiedclaims.app",
