@@ -1,5 +1,7 @@
 name: Build UnifiedClaims for Windows
-
+defaults:
+  run:
+    working-directory: ./UnifiedClaims-1.0.0
 on:
   workflow_dispatch:
   push:
