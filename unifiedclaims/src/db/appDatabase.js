@@ -75,7 +75,61 @@ class AppDatabase {
 
  listAllContracts(){return this.db.prepare(`SELECT ct.*,c.full_name consumer_name,c.email consumer_email,c.phone consumer_phone,s.name supplier_name,s.inn,s.kpp,s.legal_address,s.bank_name,s.bik,s.corr_account,s.payment_account FROM contracts ct JOIN consumers c ON c.id=ct.consumer_id JOIN suppliers s ON s.id=ct.supplier_id ORDER BY c.full_name`).all();}
  listClaims(){return this.db.prepare(`SELECT cl.*,c.full_name consumer_name,c.email consumer_email,ct.contract_number,ct.kp_number,ct.premises_address,s.name supplier_name FROM claims cl JOIN contracts ct ON ct.id=cl.contract_id JOIN consumers c ON c.id=ct.consumer_id JOIN suppliers s ON s.id=ct.supplier_id ORDER BY cl.id DESC`).all();}
- createClaim(v){const contract=this.db.prepare('SELECT id FROM contracts WHERE id=?').get(v.contract_id);if(!contract)throw new Error('Договорная связь не найдена');const debt=Number(v.debt||0),penalty=Number(v.penalty||0);if(!Number.isFinite(debt)||!Number.isFinite(penalty)||debt<0||penalty<0)throw new Error('Суммы должны быть неотрицательными числами');const total=debt+penalty;const r=this.db.prepare(`INSERT INTO claims(contract_id,debt,penalty,total,period,status,claim_ref,period_start,period_end) VALUES(?,?,?,?,?,'draft',?,?,?)`).run(v.contract_id,debt,penalty,v.period||'',v.claim_ref||'',v.period_start||'',v.period_end||'');this.event(r.lastInsertRowid,'created','Черновик претензии создан');return Number(r.lastInsertRowid);}
+createClaim(v) {
+  const contract = this.db.prepare(
+    'SELECT id FROM contracts WHERE id=?'
+  ).get(v.contract_id);
+
+  if (!contract) {
+    throw new Error('Договорная связь не найдена');
+  }
+
+  const debt = Number(v.debt || 0);
+  const penalty = Number(v.penalty || 0);
+
+  if (
+    !Number.isFinite(debt) ||
+    !Number.isFinite(penalty) ||
+    debt < 0 ||
+    penalty < 0
+  ) {
+    throw new Error('Суммы должны быть неотрицательными числами');
+  }
+
+  const total = debt + penalty;
+
+  const r = this.db.prepare(`
+    INSERT INTO claims (
+      contract_id,
+      debt,
+      penalty,
+      total,
+      period,
+      status,
+      claim_ref,
+      period_start,
+      period_end
+    )
+    VALUES (?, ?, ?, ?, ?, 'draft', ?, ?, ?)
+  `).run(
+    v.contract_id,
+    debt,
+    penalty,
+    total,
+    v.period || '',
+    v.claim_ref || '',
+    v.period_start || '',
+    v.period_end || ''
+  );
+
+  this.event(
+    r.lastInsertRowid,
+    'created',
+    'Черновик претензии создан'
+  );
+
+  return Number(r.lastInsertRowid);
+}
  getClaim(id){return this.db.prepare(`SELECT cl.*,ct.consumer_id,ct.supplier_id,ct.contract_number,ct.kp_number,ct.premises_address, c.full_name consumer_name,c.email consumer_email,c.phone consumer_phone,c.notes consumer_notes,s.name supplier_name,s.inn,s.kpp,s.ogrn,s.legal_address,s.bank_name,s.bik,s.corr_account,s.payment_account,s.email supplier_email,s.phone supplier_phone FROM claims cl JOIN contracts ct ON ct.id=cl.contract_id JOIN consumers c ON c.id=ct.consumer_id JOIN suppliers s ON s.id=ct.supplier_id WHERE cl.id=?`).get(id);}
  event(id,type,details=''){this.db.prepare('INSERT INTO claim_events(claim_id,event_type,details) VALUES(?,?,?)').run(id,type,details);}
  setClaimFiles(id,docx,pdf){this.db.prepare("UPDATE claims SET document_docx=?,document_pdf=?,status='generated' WHERE id=?").run(docx||'',pdf||'',id);this.event(id,'generated','Созданы документы Word/PDF');}
